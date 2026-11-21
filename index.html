@@ -624,9 +624,8 @@ let languageMeaningRunId = 0; // új vers esetén a korábbi háttérkérés ér
 function abCache() { try { return JSON.parse(sessionStorage.getItem(AB_CACHE_KEY) || "{}"); } catch { return {}; } }
 function abStatus() { try { return JSON.parse(sessionStorage.getItem(AB_STATUS_KEY) || "{}"); } catch { return {}; } }
 function expressionComplete() {
-  const poem = sessionStorage.getItem("poem");
-  const cache = abCache();
-  return !!sessionStorage.getItem("step_expression_done") && cache.poem === poem && ["A","B"].includes(cache.result?.group);
+  return !!sessionStorage.getItem("step_expression_done");
+
 }
 function updateExpressionCombinedUi() {
   const step = pipeline?.find?.(s => s.key === "expression");
@@ -2289,7 +2288,7 @@ secretContest.addEventListener("click", async () => {
     sessionStorage.setItem("poemText", poem);
 
     // Az A/B azonnal elindul.
-    const abPromise = startABAnalysis(poem, languageMeaningRunId);
+const abPromise = Promise.resolve(null);
 
     // új azonosító
     const analysisId = crypto.randomUUID();
@@ -2833,7 +2832,7 @@ if (consumeData.paid_uses !== undefined) {
 userTopBox.textContent =
   `${localStorage.getItem("user_email")} | Ingyenes: ${consumeData.free_uses ?? 0} | Fizetős: ${consumeData.paid_uses ?? 0}`;
 
-    showOk(expressionComplete() ? "Minden elemzés elkészült. Beléphetsz bármelyik oldalra." : "A fő elemzés elkészült; a Kifejezésmód még az A/B eredményére vár.");
+    showOk(expressionComplete() ? "Minden elemzés elkészült. Beléphetsz bármelyik oldalra.";
    introText.textContent = "Elemzés elkészült.";
 
    logoutBtn.classList.remove("secondary");
