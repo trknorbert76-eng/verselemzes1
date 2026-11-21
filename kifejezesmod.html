@@ -294,15 +294,6 @@
       </div>
     </div>
 
-    <div class="card" id="abCard" style="margin-top:20px;">
-      <h2>A/B mintavizsgálat</h2>
-      <div class="mainType" id="abGroup">Még nincs eredmény.</div>
-      <div class="noteBox" id="abPassages">A vizsgálat nem kötelezően talál betoldást.</div>
-      <div class="loadingBox" id="abLoading"></div>
-      <div class="errorBox" id="abError"></div>
-      <button class="secondary" id="abRefresh" style="margin-top:14px;">A/B vizsgálat újrafuttatása</button>
-    </div>
-
     <div class="previousBox" id="previousBox" style="display:none;">
       <h2>Az előző lépések eredménye</h2>
 
@@ -389,8 +380,6 @@
 
     const WORKER_URL = "https://verskritika-public.trknorbert76.workers.dev";
     const NEXT_PAGE = "melyseg.html";
-    const AB_WORKER_URL = "https://verskritika-nyelvi-v2.trknorbert76.workers.dev/"; // Ide kerül az új Worker URL-je, ha más néven telepíted.
-    const AB_CACHE_KEY = "analysis_ab_pairs_v1";
 
     const params = new URLSearchParams(window.location.search);
     const autorun = params.get("autorun") === "1";
@@ -501,40 +490,9 @@
       overallExpressionEl.textContent = result?.overall_expression || "Nincs megadva";
       reasoningEl.textContent = result?.reasoning || "Nincs indoklás.";
 
-             // A régi Kifejezésmód kizárólag a saját eredményét rajzolja ki.
-resultLayout.style.display = "grid";
+      resultLayout.style.display = "grid";
       
     }
-
-    let abRunning = false;
-    function renderAB(data) {
-      document.getElementById("abGroup").textContent = data?.group === "A" ? "A csoport" : data?.group === "B" ? "B csoport" : "Még nincs eredmény.";
-      document.getElementById("abPassages").textContent = data?.group === "A"
-        ? (data.passages?.length ? "Gyanús részletek:\n\n" + data.passages.map((q,i) => `${i+1}. „${q}”`).join("\n\n") : "Nincs ellenőrizhető idézet.")
-        : data?.group === "B" ? "Nem talált a minták alapján meggyőző betoldásos részletet." : "A vizsgálat nem kötelezően talál betoldást.";
-    }
-    async function runAB(poem, force = false) {
-      if (!poem || abRunning) return;
-      const saved = getStoredPack(AB_CACHE_KEY);
-      if (!force && saved?.poem === poem && saved?.result) { renderAB(saved.result); return; }
-      abRunning = true;
-      const loading = document.getElementById("abLoading"), error = document.getElementById("abError");
-      error.style.display = "none";
-      loading.textContent = "A/B összehasonlítás folyamatban...";
-      loading.style.display = "block";
-      try {
-        const response = await fetch(AB_WORKER_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({poem})});
-        const data = await response.json();
-        if (!response.ok || !data.ok || !["A","B"].includes(data.result?.group)) throw Error(data.error || `HTTP ${response.status}`);
-        sessionStorage.setItem(AB_CACHE_KEY, JSON.stringify({poem,result:data.result}));
-        renderAB(data.result);
-      } catch (e) {error.textContent = "A/B vizsgálat: " + (e.message || "Ismeretlen hiba"); error.style.display = "block";}
-      finally {loading.style.display = "none"; abRunning = false;}
-    }
-    document.getElementById("abRefresh").addEventListener("click", () => {
-      const poem = sessionStorage.getItem("poem");
-      if (poem) runAB(poem, true);
-    });
 
     async function runExpressionAnalysis(forceRefresh = false) {
       const poem = sessionStorage.getItem("poem");
@@ -576,7 +534,6 @@ resultLayout.style.display = "grid";
       poemPreview.style.display = "block";
 
       renderPrevious(savedKind, savedStructure, savedRhythm, savedImages);
-      runAB(poem);
 
       hideError();
       hideInfo();
@@ -591,7 +548,6 @@ resultLayout.style.display = "grid";
     hideInfo();
 
     renderResult(savedExpression);
-    runAB(poem);
     sessionStorage.setItem("step_expression_done", Date.now().toString());
     showInfo("A korábbi kifejezésmód-eredmény betöltve.");
 
@@ -674,7 +630,6 @@ topNextBtn.disabled = false;
 topNextBtn.addEventListener("click", () => {
   window.location.href = NEXT_PAGE;
 });
-
 
     runExpressionAnalysis(false);
   </script>
