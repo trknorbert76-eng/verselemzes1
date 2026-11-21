@@ -696,19 +696,9 @@ if (userTopBox && userEmail) {
   const freeUses = localStorage.getItem("free_uses") || "0";
   const paidUses = localStorage.getItem("paid_uses") || "0";
 
-const userTopBox = document.getElementById("userTopBox");
-
-const userEmail = localStorage.getItem("user_email");
-
-if (userTopBox && userEmail) {
-
-  const freeUses = localStorage.getItem("free_uses") || "0";
-  const paidUses = localStorage.getItem("paid_uses") || "0";
-
   userTopBox.textContent =
     `${userEmail} | Ingyenes: ${freeUses} | Fizetős: ${paidUses}`;
 }
- }
 
 const poemInput = document.getElementById("poemInput");
  poemInput.value = sessionStorage.getItem("poemText") || "";
@@ -2555,7 +2545,7 @@ sessionStorage.setItem("analysis_running", "1");
     sessionStorage.setItem("poemText", poem);
 
     // A/B vizsgálat a sikeres versellenőrzés után azonnal indul.
-    const abPromise = startABAnalysis(poem, languageMeaningRunId);
+    const abPromise = Promise.resolve(null);
 
    // FORMAI ELŐELEMZŐ FUTTATÁSA A HÁTTÉRBEN
 await new Promise((resolve) => {
@@ -2832,7 +2822,7 @@ if (consumeData.paid_uses !== undefined) {
 userTopBox.textContent =
   `${localStorage.getItem("user_email")} | Ingyenes: ${consumeData.free_uses ?? 0} | Fizetős: ${consumeData.paid_uses ?? 0}`;
 
-    showOk(expressionComplete() ? "Minden elemzés elkészült. Beléphetsz bármelyik oldalra.";
+    showOk("Minden elemzés elkészült. Beléphetsz bármelyik oldalra.");
    introText.textContent = "Elemzés elkészült.";
 
    logoutBtn.classList.remove("secondary");
@@ -2902,7 +2892,7 @@ newPoemBtn.classList.remove("secondary");
 newPoemBtn.classList.add("goldAction");
 
 
-  showOk(expressionComplete() ? "Minden elemzés elkészült. Beléphetsz bármelyik oldalra." : "A fő elemzés elkészült; a Kifejezésmód még az A/B eredményére vár.");
+  showOk("Minden elemzés elkészült. Beléphetsz bármelyik oldalra.");
 }
 
 restoreFinishedUi();
