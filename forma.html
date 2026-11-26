@@ -326,6 +326,62 @@ function getRhymeKey(text) {
 }
 
 
+const norm=s=>s.toLowerCase().replace(/[^a-záéíóöőúüű]/g,'').replace(/ly/g,'j').replace(/á/g,'a').replace(/é/g,'e').replace(/í/g,'i').replace(/[óöő]/g,'o').replace(/[úüű]/g,'u').replace(/d$/,'t').replace(/b$/,'p').replace(/g$/,'k').replace(/z$/,'s').replace(/v$/,'f');const assonancePairs={'jta':['tja'],'tja':['jta'],'enye':['egye'],'egye':['enye'],'nat':['adt'],'adt':['nat'],'enn':['ten'],'ten':['enn'],'gam':['van'],'van':['gam'],'kem':['ken','zen'],'ken':['kem'],'zen':['kem'],'ard':['sat'],'sat':['ard'],'sok':['suk'],'suk':['sok'],'zon':['nom'],'nom':['zon'],
+'ve':['be'],
+'be':['ve'],
+'rot':['ott'],
+'ott':['rot'],
+'okat':['ukat'],
+'ukat':['okat']};
+function key(s){let words=s.match(/[\p{L}\p{M}]+/gu)||[];let w=norm(words[words.length-1]||'');return w.length<2?null:{primary:w.slice(-3),short:w.slice(-2),word:w}}function similarity(a,b){if(!a||!b)return 0;if(a.primary===b.primary)return 100;if(a.word.replace(/(.)\1+/g,"$1").slice(-3)===b.word.replace(/(.)\1+/g,"$1").slice(-3))return 85;if(a.short===b.short)return 85;if((assonancePairs[a.primary]||[]).includes(b.primary))return 80;
+  // Közelítő hangzásbeli rím: -ve / -be
+  if ((a.short === 've' && b.short === 'be') || (a.short === 'be' && b.short === 've')) return 80;
+  return 0}function letter(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
+
+
+
+
+function extraForm(stanzas) {
+ const lines=stanzas.flat(), keys=lines.map(key), labels=lines.map(()=> '–'), visited=new Set(), groups=[], approximate=[];
+ for(let i=0;i<lines.length;i++){
+  if(!keys[i]||visited.has(i))continue;
+  let q=[i], group=[];visited.add(i);
+  while(q.length){let x=q.shift();group.push(x);for(let j=0;j<lines.length;j++){
+   if(visited.has(j)||!keys[j])continue;let sim=similarity(keys[x],keys[j]);
+   if(sim>=80){visited.add(j);q.push(j);if(sim<100)approximate.push([x+1,j+1]);}
+  }}
+  if(group.length>1){let tag=letter(groups.length);group.forEach(j=>labels[j]=tag);groups.push(group);}
+ }
+ let offset=0;const rhyme=stanzas.map(st=>{let v=labels.slice(offset,offset+st.length).join('');offset+=st.length;return v;});
+ const patterns=stanzas.map(st=>st.map(countSyllables).join('–'));
+ const counts=new Map();patterns.forEach(x=>counts.set(x,(counts.get(x)||0)+1));
+ const best=[...counts].sort((a,b)=>b[1]-a[1])[0];
+ const tokens=lines.map(l=>normalizeLine(l).match(/[\p{L}\p{M}]+/gu)||[]);
+ const stanzaIds=stanzas.flatMap((st,i)=>st.map(()=>i));
+ const index=new Map(), fragments=[], recombinations=[];
+ for(let i=0;i<tokens.length;i++){
+  const t=tokens[i], hits=[];
+  for(let start=0;start<t.length-1;start++)for(let end=start+2;end<=t.length;end++){
+   const phrase=t.slice(start,end).join(' ');if(phrase.length<8)continue;
+   const sources=(index.get(phrase)||[]).filter(j=>stanzaIds[j]<stanzaIds[i]);
+   if(sources.length)hits.push({phrase,start,end,sources});
+  }
+  const maximal=hits.filter(h=>!hits.some(k=>k.start<=h.start&&k.end>=h.end&&(k.start<h.start||k.end>h.end)&&h.sources.every(j=>k.sources.includes(j))));
+  for(const h of maximal)fragments.push({line:i+1,phrase:h.phrase,sources:h.sources.map(j=>j+1)});
+  for(let x=0;x<maximal.length;x++)for(let y=x+1;y<maximal.length;y++){
+   const a=maximal[x],b=maximal[y];if(a.end>b.start&&b.end>a.start)continue;
+   if(a.sources.some(j=>b.sources.some(k=>stanzaIds[j]!==stanzaIds[k]))) {recombinations.push({line:i+1,parts:[a.phrase,b.phrase],sources:[a.sources.map(j=>j+1),b.sources.map(j=>j+1)]});x=maximal.length;break;}
+  }
+  for(let start=0;start<t.length-1;start++)for(let end=start+2;end<=t.length;end++){
+   const phrase=t.slice(start,end).join(' ');if(phrase.length<8)continue;let arr=index.get(phrase)||[];if(arr[arr.length-1]!==i)arr.push(i);index.set(phrase,arr);
+  }
+ }
+ return {patterns,dominant_pattern:best?.[0]||'',pattern_matches:best?.[1]||0,rhyme,approximate,fragments,recombinations};
+}
+function formatExtra(data){const x=data.extra; if(!x)return '';
+ return `\n\nStrófánkénti szótagséma:\n${x.patterns.map((v,i)=>`${i+1}. versszak: ${v}`).join('\n')}\nIsmétlődő séma: ${x.pattern_matches>=2?x.dominant_pattern+' ('+x.pattern_matches+'/'+x.patterns.length+'; '+Math.round(100*x.pattern_matches/x.patterns.length)+'%)':'nincs'}\n\nBecsült rímképlet: ${x.rhyme.join(' / ')}\nKözelítő rímkapcsolatok: ${x.approximate.map(p=>p.join('–')).join(', ')||'nincs'}\n\nVisszatérő sorrészletek:\n${x.fragments.map(h=>`${h.line}. sor: „${h.phrase}” ← ${h.sources.join(', ')}. sor`).join('\n')||'nincs'}\n\nLehetséges újrakombinálások:\n${x.recombinations.map(h=>`${h.line}. sor: ${h.parts.map((v,i)=>'„'+v+'” ← '+h.sources[i].join(', ')+'. sor').join(' + ')}`).join('\n')||'nincs'}`;
+}
+
 function analyzeText(text) {
 
   const stanzas = splitIntoStanzas(text);
@@ -347,7 +403,8 @@ function analyzeText(text) {
     stanza_line_counts: stanzas.map(s => s.length),
     syllables,
     repeated_lines: repeatedLines,
-    rhyme_keys: rhymeKeys
+    rhyme_keys: rhymeKeys,
+    extra: extraForm(stanzas)
   };
 }
 
@@ -759,7 +816,7 @@ Szótagszámok:
 ${syllableText}
 
 Ismétlődő sorok:
-${repeated}
+${repeated}${formatExtra(data)}
 `.trim();
 }
 
@@ -907,6 +964,8 @@ A szöveg belsejében felismerhető a szonettkoszorú teljes szerkezete.
 // KÉSZ FORMAELEMZÉS ELMENTÉSE
 sessionStorage.setItem("analysis_form", JSON.stringify({
   poem: text,
+  withData,
+  withoutData,
   withFirst: document.getElementById("withFirst").textContent,
   withoutFirst: document.getElementById("withoutFirst").textContent,
   likelyForm: document.getElementById("likelyForm").textContent
