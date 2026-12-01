@@ -343,6 +343,10 @@ function extraForm(stanzas) {
  }
  let offset=0;const rhyme=stanzas.map(st=>{let v=labels.slice(offset,offset+st.length).join('');offset+=st.length;return v;});
  const patterns=stanzas.map(st=>st.map(countSyllables).join('–'));
+ const stanza_syllable_profiles=stanzas.map((st,i)=>{const syllables=st.map(countSyllables);return {stanza:i+1,syllables,uniform:syllables.length>=2&&syllables[0]>0&&syllables.every(n=>n===syllables[0]),mean:Math.round(100*syllables.reduce((a,b)=>a+b,0)/syllables.length)/100};});
+ const uniform_stanzas=stanza_syllable_profiles.filter(p=>p.uniform).length;
+ const uniform_stanza_percent=stanzas.length?Math.round(100*uniform_stanzas/stanzas.length):null;
+ const stanza_mean_changes=stanza_syllable_profiles.slice(1).map((p,i)=>Math.round(100*(p.mean-stanza_syllable_profiles[i].mean))/100);
  const counts=new Map();patterns.forEach(x=>counts.set(x,(counts.get(x)||0)+1));
  const best=[...counts].sort((a,b)=>b[1]-a[1])[0];
  const tokens=lines.map(l=>normalizeLine(l).match(/[\p{L}\p{M}]+/gu)||[]);
@@ -365,7 +369,7 @@ function extraForm(stanzas) {
    const phrase=t.slice(start,end).join(' ');if(phrase.length<8)continue;let arr=index.get(phrase)||[];if(arr[arr.length-1]!==i)arr.push(i);index.set(phrase,arr);
   }
  }
- return {patterns,dominant_pattern:best?.[0]||'',pattern_matches:best?.[1]||0,rhyme,approximate,fragments,recombinations};
+ return {stanza_syllable_profiles,uniform_stanzas,uniform_stanza_percent,stanza_mean_changes,patterns,dominant_pattern:best?.[0]||'',pattern_matches:best?.[1]||0,rhyme,approximate,fragments,recombinations};
 }
 function formatExtra(data){const x=data.extra; if(!x)return '';
  return `\n\nStrófánkénti szótagséma:\n${x.patterns.map((v,i)=>`${i+1}. versszak: ${v}`).join('\n')}\nIsmétlődő séma: ${x.pattern_matches>=2?x.dominant_pattern+' ('+x.pattern_matches+'/'+x.patterns.length+'; '+Math.round(100*x.pattern_matches/x.patterns.length)+'%)':'nincs'}\n\nBecsült rímképlet: ${x.rhyme.join(' / ')}\nKözelítő rímkapcsolatok: ${x.approximate.map(p=>p.join('–')).join(', ')||'nincs'}\n\nVisszatérő sorrészletek:\n${x.fragments.map(h=>`${h.line}. sor: „${h.phrase}” ← ${h.sources.join(', ')}. sor`).join('\n')||'nincs'}\n\nLehetséges újrakombinálások:\n${x.recombinations.map(h=>`${h.line}. sor: ${h.parts.map((v,i)=>'„'+v+'” ← '+h.sources[i].join(', ')+'. sor').join(' + ')}`).join('\n')||'nincs'}`;
@@ -824,8 +828,8 @@ function classify(data, known) {
   const ratio = x.pattern_matches / Math.max(1,data.stanza_count);
   const equal = data.stanza_count >= 2 && data.stanza_line_counts.every(n=>n===data.stanza_line_counts[0]);
   const named = known && /haiku|tanka|sedóka|szonett|villanella|pantum|sestina|triolet|rondeau|rondel/.test(known.form);
-  const regular = (equal && data.stanza_line_counts[0]>=2 && ratio===1) || (data.total_lines>=6 && (data.syllables.every(n=>n===data.syllables[0]) || /^váltakozó/.test(known?.form||"")));
-  const partial = equal || (x.pattern_matches>=2 && ratio>=0.5) || /^egyenletes/.test(known?.form||"");
+  const regular = (data.stanza_count>=2 && data.total_lines>=6 && x.uniform_stanzas===data.stanza_count) || (equal && data.stanza_line_counts[0]>=2 && ratio===1) || (data.total_lines>=6 && (data.syllables.every(n=>n===data.syllables[0]) || /^váltakozó/.test(known?.form||"")));
+  const partial = (x.uniform_stanzas>=2) || equal || (x.pattern_matches>=2 && ratio>=0.5) || /^egyenletes/.test(known?.form||"");
   const links = data.repeated_lines.length || new Set(x.fragments.map(h=>h.line)).size>=2 || x.recombinations.length;
   return named ? (known.form.includes("jelölt") ? "Ismert kötött versforma jelöltje" : "Ismert kötött versforma") : regular ? "Szabályos egyedi versforma" : partial ? "Részben szabályos versforma" : links ? "Szabadvers visszatérő szerkezeti elemekkel" : "Szabadvers / nem azonosított forma";
 }
@@ -847,17 +851,21 @@ function runAnalysis() {
     `Strófaszerkezet: ${d.stanza_line_counts.join("–")}`,
     `Domináns szótagséma: ${percent===null ? "nincs ismétlődő séma" : x.dominant_pattern}`,
     `Szótagséma egyezése: ${percent===null ? "nem mérhető" : percent+"%"}`,
+    `Strófán belül azonos szótagszámú versszakok: ${x.uniform_stanzas}/${d.stanza_count} (${x.uniform_stanza_percent ?? 0}%)`,
+    `Strófánkénti szótagszám: ${x.stanza_syllable_profiles.map(p=>p.uniform?p.syllables[0]:p.syllables.join('–')).join(' / ')}`,
+    `Strófák átlagos sorhosszának változása: ${x.stanza_mean_changes.map(n=>n>0?'+'+n:String(n)).join(' / ')||'nem mérhető'}`,
     `Becsült rímképlet: ${x.rhyme.join(" / ")}`,
     `Visszatérő sorrészletek: ${x.fragments.length}`,
     `Újrakombinált sorok: ${new Set(x.recombinations.map(h=>h.line)).size}`,
     ``, `Formaazonosítás: ${category}`,
     ...(known ? [`Valószínű versforma: ${known.form}`, `Bizonyosság: ${known.confidence}%`] : []),
+    ...(d.stanza_count>=2 && x.uniform_stanzas===d.stanza_count && new Set(x.stanza_syllable_profiles.map(p=>p.mean)).size>1 ? ["Szerkezeti sajátosság: strófánként változó, strófán belül azonos szótagszám."] : []),
     ...(x.recombinations.length ? ["Szerkezeti sajátosság: strófák közötti sorrészletek újrakombinálása."] : [])
   ].join("\n");
   document.getElementById("likelyForm").textContent=summary;
   document.getElementById("finalDetails").textContent=formatResult(d);
   // Egyetlen kiválasztott mérés; a régi Index kulcsneve megmarad kompatibilitásból.
-  const result={poem:text, title:titleExcluded?firstLine:null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, likelyForm:(titleExcluded?"Valószínű cím: "+firstLine+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
+  const result={poem:text, title:titleExcluded?firstLine:null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, uniform_stanzas:x.uniform_stanzas, uniform_stanza_percent:x.uniform_stanza_percent, stanza_mean_changes:x.stanza_mean_changes, likelyForm:(titleExcluded?"Valószínű cím: "+firstLine+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
   sessionStorage.setItem("analysis_form",JSON.stringify(result));
 }
 const savedPoem = sessionStorage.getItem("poem");
@@ -874,7 +882,7 @@ if (autorun) {
   // Jelzés az Indexnek, hogy elkészült
   window.parent.postMessage("forma_analysis_done", "*");
 
- } else {
+ } else if (!new URLSearchParams(window.location.search).has("muhely")) {
   // A régi mentést is újramérjük, API-hívás nélkül.
   let text=savedPoem;
   if (!text && savedFormRaw) { try { text=JSON.parse(savedFormRaw).poem; } catch(e) {} }
