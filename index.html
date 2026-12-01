@@ -2608,6 +2608,45 @@ const checkSeedPromise = startCheckSeed(poem).then(result => {
 
   // 2. ÉRTELMEZÉS — felismerés után indul
 // 2. ÉRTELMEZÉS — PÁRHUZAMOSRA ÁLLÍTVA
+// A Forma mérési eredményei – kizárólag az aktuális vershez.
+function getInterpretationForm(poem) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("analysis_form") || "null");
+    if (!saved || saved.poem !== poem) return null;
+    const label = String(saved.likelyForm || "");
+    const withoutTitle = /Valószínű cím:/i.test(label);
+    const d = withoutTitle ? saved.withoutData : saved.withData;
+    if (!d || !d.extra) return null;
+    const x = d.extra;
+    const formType = label.match(/Valószínű versforma:\s*([^\n]+)/i)?.[1]?.trim() || "";
+    const confidence = Number(label.match(/Bizonyosság:\s*(\d+)%/i)?.[1] || 0);
+    const repeatedPattern = x.pattern_matches >= 2 &&
+      x.pattern_matches / Math.max(1, x.patterns.length) >= 0.67 &&
+      String(x.dominant_pattern).split("–").length >= 2;
+    const fragmentLines = new Set((x.fragments || []).map(h => h.line));
+    const hasEvidence = confidence >= 52 || repeatedPattern ||
+      (d.repeated_lines || []).length > 0 ||
+      fragmentLines.size >= 2 || (x.recombinations || []).length > 0;
+    if (!hasEvidence) return null;
+    return {
+      form_type: formType,
+      confidence,
+      title_excluded: withoutTitle,
+      stanza_line_counts: d.stanza_line_counts,
+      syllable_patterns: x.patterns,
+      pattern_matches: x.pattern_matches,
+      dominant_pattern: x.dominant_pattern,
+      estimated_rhyme: x.rhyme,
+      repeated_lines: d.repeated_lines,
+      fragments: x.fragments,
+      recombinations: x.recombinations
+    };
+  } catch (e) {
+    console.warn("Forma adatátadás:", e);
+    return null;
+  }
+}
+const interpretationForm = getInterpretationForm(poem);
 const interpretationStep = pipeline.find(s => s.key === "interpretation");
     const interpretationPromise = runStepWithUi(interpretationStep, async () => {
       startInterpretationFakeProgress();
@@ -2624,7 +2663,8 @@ setInterpretationFakeTarget(20);
       poem,
   previous: {
   kind,
-  check_seed: await checkSeedPromise
+  check_seed: await checkSeedPromise,
+  ...(interpretationForm ? { form: interpretationForm } : {})
 }
     })
   });
