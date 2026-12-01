@@ -106,21 +106,10 @@
  <button onclick="runAnalysis()">Elemzés</button>
 <button onclick="window.location.href='felismeres.html'">← Vissza a felismeréshez</button>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Első sorral együtt</h2>
-      <pre id="withFirst">—</pre>
-    </div>
-
-    <div class="card">
-      <h2>Első sor nélkül</h2>
-      <pre id="withoutFirst">—</pre>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:18px;">
-    <h2>Valószínű forma</h2>
+  <div class="card" style="margin-top:24px;">
+    <h2>Végleges formai azonosítás</h2>
     <pre id="likelyForm">—</pre>
+    <details><summary>Részletes mérési adatok</summary><pre id="finalDetails">—</pre></details>
   </div>
 </div>
 
@@ -821,157 +810,55 @@ ${repeated}${formatExtra(data)}
 }
 
 
-function chooseBestForm(withData, withoutData, firstLine) {
-
-  const withForms = detectKnownForms(withData);
-  const withoutForms = detectKnownForms(withoutData);
-
-  const bestWith = withForms.sort(
-    (a, b) => b.confidence - a.confidence
-  )[0];
-
-  const bestWithout = withoutForms.sort(
-    (a, b) => b.confidence - a.confidence
-  )[0];
-
-  if (!bestWith && !bestWithout) {
-    return `
-Nem találtam biztos kötött formát.
-
-Valószínű besorolás:
-szabadvers vagy más, jelenleg nem definiált forma.
-`.trim();
+function bestForm(data) {
+  const forms = detectKnownForms(data);
+  const leaders = data.repeated_lines.filter(x => x.positions.length >= 3);
+  if (leaders.length >= 14) {
+    const accepted = leaders.slice(0,14).filter(x => [10,11,12].includes(countSyllables(x.text))).length;
+    if (accepted >= 10) forms.push({form: data.total_lines > 210 ? "szonettkoszorú keretező szakaszokkal" : "szonettkoszorú", confidence: accepted === 14 ? 100 : accepted >= 12 ? 95 : 90});
   }
-
-  if (
-    bestWithout &&
-    (!bestWith || bestWithout.confidence > bestWith.confidence)
-  ) {
-    return `
-Valószínű cím:
-"${firstLine}"
-
-Valószínű versforma:
-${bestWithout.form}
-
-Bizonyosság:
-${bestWithout.confidence}%
-
-Megjegyzés:
-Az első sor elhagyásával erősebb ismert forma rajzolódik ki.
-`.trim();
-  }
-
-  let errorText = "";
-
-  if (bestWith.errors && bestWith.errors.length) {
-    errorText = "\n\nFormai eltérések:\n" +
-      bestWith.errors.map(err =>
-        `${err.stanza}. versszak ${err.stanzaLine}. sora ` +
-        `(teljes vers ${err.line}. sora)\n` +
-        `Várt végszó: "${err.expected}"\n` +
-        `Talált végszó: "${err.actual}"`
-      ).join("\n\n");
-  }
-
-  return `
-Valószínű versforma:
-${bestWith.form}
-
-Bizonyosság:
-${bestWith.confidence}%${errorText}
-
-Az első sor valószínűleg a vers része.
-`.trim();
+  return forms.sort((a,b)=>b.confidence-a.confidence)[0] || null;
 }
-
-
+function classify(data, known) {
+  const x = data.extra;
+  const ratio = x.pattern_matches / Math.max(1,data.stanza_count);
+  const equal = data.stanza_count >= 2 && data.stanza_line_counts.every(n=>n===data.stanza_line_counts[0]);
+  const named = known && /haiku|tanka|sedóka|szonett|villanella|pantum|sestina|triolet|rondeau|rondel/.test(known.form);
+  const regular = (equal && data.stanza_line_counts[0]>=2 && ratio===1) || (data.total_lines>=6 && (data.syllables.every(n=>n===data.syllables[0]) || /^váltakozó/.test(known?.form||"")));
+  const partial = equal || (x.pattern_matches>=2 && ratio>=0.5) || /^egyenletes/.test(known?.form||"");
+  const links = data.repeated_lines.length || new Set(x.fragments.map(h=>h.line)).size>=2 || x.recombinations.length;
+  return named ? (known.form.includes("jelölt") ? "Ismert kötött versforma jelöltje" : "Ismert kötött versforma") : regular ? "Szabályos egyedi versforma" : partial ? "Részben szabályos versforma" : links ? "Szabadvers visszatérő szerkezeti elemekkel" : "Szabadvers / nem azonosított forma";
+}
 function runAnalysis() {
-
-  const text = document
-    .getElementById("poemInput")
-    .value
-    .trim();
-
-  if (!text) {
-    alert("Másolj be egy verset.");
-    return;
-  }
-
-  const firstLine =
-    text.split(/\r?\n/).find(line => line.trim()) || "";
-
-  const withData = analyzeText(text);
-
-  const withoutText = removeFirstLine(text);
-  const withoutData = analyzeText(withoutText);
-
-let crownInfo = null;
-
-const strongRepeatedLines = withData.repeated_lines.filter(
-  item => item.positions.length >= 3
-);
-
-if (strongRepeatedLines.length >= 14) {
-
-  const leaderLines = strongRepeatedLines.slice(0, 14);
-
-  const accepted = leaderLines.filter(item => {
-    const n = countSyllables(item.text);
-    return n === 10 || n === 11 || n === 12;
-  }).length;
-
-if (accepted >= 10) {
-
-  const structuralLines = withData.total_lines;
-
-  // 14 szonett + 1 mesterszonett = 210 valódi verssor
-  const hasFramingSections = structuralLines > 210;
-
-  crownInfo = {
-    form: hasFramingSections
-      ? "szonettkoszorú keretező szakaszokkal"
-      : "szonettkoszorú",
-
-    confidence:
-      accepted === 14 ? 100 :
-      accepted >= 12 ? 95 : 90
-  };
-}
-}
-
- document.getElementById("withFirst").textContent =
-    formatResult(withData);
-
-  document.getElementById("withoutFirst").textContent =
-    formatResult(withoutData);
-
-if (crownInfo) {
-  document.getElementById("likelyForm").textContent = `
-Valószínű versforma:
-${crownInfo.form}
-
-Bizonyosság:
-${crownInfo.confidence}%
-
-Megjegyzés:
-A szöveg belsejében felismerhető a szonettkoszorú teljes szerkezete.
-`.trim();
-} else {
-  document.getElementById("likelyForm").textContent =
-    chooseBestForm(withData, withoutData, firstLine);
-}
-// KÉSZ FORMAELEMZÉS ELMENTÉSE
-sessionStorage.setItem("analysis_form", JSON.stringify({
-  poem: text,
-  withData,
-  withoutData,
-  withFirst: document.getElementById("withFirst").textContent,
-  withoutFirst: document.getElementById("withoutFirst").textContent,
-  likelyForm: document.getElementById("likelyForm").textContent
-}));
-
-  
+  const text = document.getElementById("poemInput").value.trim();
+  if (!text) { alert("Másolj be egy verset."); return; }
+  const firstLine = text.split(/\r?\n/)[0].trim();
+  const withData = analyzeText(text), withoutData = analyzeText(removeFirstLine(text));
+  const a = bestForm(withData), b = bestForm(withoutData);
+  const separated = /^.*\r?\n[ \t]*\r?\n/.test(text);
+  const titleExcluded = withoutData.total_lines>=2 && !detectSectionHeader(firstLine) && ((b?.confidence||0)>(a?.confidence||0) || (separated && firstLine.split(/\s+/).length<=8 && (b?.confidence||0)>=(a?.confidence||0)));
+  const d = titleExcluded ? withoutData : withData, known = titleExcluded ? b : a, x=d.extra;
+  const category=classify(d,known), percent=x.pattern_matches>=2 ? Math.round(100*x.pattern_matches/Math.max(1,d.stanza_count)) : null;
+  const formType = known && /haiku|tanka|sedóka|szonett|villanella|pantum|sestina|triolet|rondeau|rondel/.test(known.form) ? known.form : category;
+  const summary = [
+    `Felismert cím: ${titleExcluded ? firstLine : "nem azonosított"}`,
+    `Sorok száma: ${d.total_lines}`,
+    `Versszakok száma: ${d.stanza_count}`,
+    `Strófaszerkezet: ${d.stanza_line_counts.join("–")}`,
+    `Domináns szótagséma: ${percent===null ? "nincs ismétlődő séma" : x.dominant_pattern}`,
+    `Szótagséma egyezése: ${percent===null ? "nem mérhető" : percent+"%"}`,
+    `Becsült rímképlet: ${x.rhyme.join(" / ")}`,
+    `Visszatérő sorrészletek: ${x.fragments.length}`,
+    `Újrakombinált sorok: ${new Set(x.recombinations.map(h=>h.line)).size}`,
+    ``, `Formaazonosítás: ${category}`,
+    ...(known ? [`Valószínű versforma: ${known.form}`, `Bizonyosság: ${known.confidence}%`] : []),
+    ...(x.recombinations.length ? ["Szerkezeti sajátosság: strófák közötti sorrészletek újrakombinálása."] : [])
+  ].join("\n");
+  document.getElementById("likelyForm").textContent=summary;
+  document.getElementById("finalDetails").textContent=formatResult(d);
+  // Egyetlen kiválasztott mérés; a régi Index kulcsneve megmarad kompatibilitásból.
+  const result={poem:text, title:titleExcluded?firstLine:null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, likelyForm:(titleExcluded?"Valószínű cím: "+firstLine+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
+  sessionStorage.setItem("analysis_form",JSON.stringify(result));
 }
 const savedPoem = sessionStorage.getItem("poem");
 const savedFormRaw = sessionStorage.getItem("analysis_form");
@@ -987,29 +874,11 @@ if (autorun) {
   // Jelzés az Indexnek, hogy elkészült
   window.parent.postMessage("forma_analysis_done", "*");
 
-} else {
-
-  // KÉZI MEGNYITÁS: a már elkészült eredményt mutatjuk
-  if (savedFormRaw) {
-    try {
-      const savedForm = JSON.parse(savedFormRaw);
-
-      document.getElementById("poemInput").value =
-        savedForm.poem || "";
-
-      document.getElementById("withFirst").textContent =
-        savedForm.withFirst || "—";
-
-      document.getElementById("withoutFirst").textContent =
-        savedForm.withoutFirst || "—";
-
-      document.getElementById("likelyForm").textContent =
-        savedForm.likelyForm || "—";
-
-    } catch (e) {
-      console.error("A mentett formaelemzés nem tölthető be:", e);
-    }
-  }
+ } else {
+  // A régi mentést is újramérjük, API-hívás nélkül.
+  let text=savedPoem;
+  if (!text && savedFormRaw) { try { text=JSON.parse(savedFormRaw).poem; } catch(e) {} }
+  if(text){document.getElementById("poemInput").value=text;runAnalysis();}
 }
 </script>
 
