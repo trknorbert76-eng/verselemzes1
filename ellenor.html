@@ -542,6 +542,7 @@ function fillView() {
 async function runCheckAnalysis(forceRefresh = false) {
   const poem = sessionStorage.getItem("poem") || sessionStorage.getItem("poemText");
 
+  const savedForm = readJSON("analysis_form");
   const kind = unwrapPack(readJSON("analysis_kind"));
   const structure = unwrapPack(readJSON("analysis_structure"));
   const rhythm = unwrapPack(readJSON("analysis_rhythm"));
@@ -599,7 +600,7 @@ async function runCheckAnalysis(forceRefresh = false) {
         body: JSON.stringify({
           poem,
           step: "check_seed",
-          previous: { interpretation }
+          previous: { interpretation, analysis_form: savedForm }
         })
       });
 
@@ -621,6 +622,7 @@ async function runCheckAnalysis(forceRefresh = false) {
         poem,
         step: "check",
         previous: {
+          analysis_form: savedForm,
           kind, interpretation, structure, rhythm, images, expression,
           depth: depth ? {
             secondary_layer: depth.secondary_layer,
