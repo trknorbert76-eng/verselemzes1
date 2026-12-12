@@ -600,7 +600,7 @@ async function runCheckAnalysis(forceRefresh = false) {
         body: JSON.stringify({
           poem,
           step: "check_seed",
-          previous: { interpretation, analysis_form: savedForm }
+          previous: { kind, analysis_form: savedForm }
         })
       });
 
@@ -634,7 +634,7 @@ async function runCheckAnalysis(forceRefresh = false) {
             checker_min_score: depth.checker_min_score,
             checker_max_score: depth.checker_max_score
           } : null,
-          impact, wolker, inner, seed: seedResult
+          impact, wolker, inner, check_seed: seedResult
         }
       })
     });
