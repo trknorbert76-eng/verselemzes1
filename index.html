@@ -1842,7 +1842,7 @@ async function startWolkerAnalysis(poem) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ poem })
+      body: JSON.stringify({ poem, formInfo: readJSON("analysis_form") })
     });
 
     const data = await res.json();
@@ -1895,6 +1895,7 @@ async function startFinalSummary(poem) {
       final_level: check.final_level,
 
       results: {
+        form: readJSON("analysis_form"),
         kind: JSON.parse(sessionStorage.getItem("analysis_kind") || "null"),
         structure: JSON.parse(sessionStorage.getItem("analysis_structure") || "null"),
         rhythm: JSON.parse(sessionStorage.getItem("analysis_rhythm") || "null"),
@@ -2670,7 +2671,6 @@ setInterpretationFakeTarget(20);
       poem,
   previous: {
   kind,
-  check_seed: await checkSeedPromise,
   ...(interpretationForm ? { form: interpretationForm } : {})
 }
     })
@@ -2790,6 +2790,8 @@ if (!finalCountdownStarted) {
 
 startFakeCheckProgress();
 
+const seedForCheck = await checkSeedPromise;
+if (!seedForCheck || !Number.isFinite(seedForCheck.anchor_percent)) throw new Error("Az előellenőrzés hiányzik; indíts új elemzést.");
 const check = await runStepWithUi(checkStep, () =>
       runWorkerStep(
         "check",
@@ -2806,7 +2808,8 @@ const check = await runStepWithUi(checkStep, () =>
           expression,
           depth: unwrap(readJSON("analysis_depth")),
           impact: unwrap(readJSON("analysis_impact")),
-          check_seed: unwrap(readJSON("analysis_check_seed"))
+          analysis_form: readJSON("analysis_form"),
+          check_seed: seedForCheck
         }
       )
     );
