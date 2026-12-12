@@ -1697,10 +1697,18 @@ async function startCheckSeed(poem) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        poem,
-        step: "check_seed"
-      })
+   body: JSON.stringify({
+  poem,
+  step: "check_seed",
+  previous: {
+    analysis_form: JSON.parse(
+      sessionStorage.getItem("analysis_form") || "null"
+    ),
+    kind: JSON.parse(
+      sessionStorage.getItem("analysis_kind") || "null"
+    )
+  }
+})
     });
 
     const data = await response.json();
