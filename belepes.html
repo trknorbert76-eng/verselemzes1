@@ -237,7 +237,7 @@
         return;
       }
 
-      if (registerBtn.disabled || loginBtn.disabled) return;
+      if (registerBtn.disabled || loginBtn.disabled || recoverBtn.disabled) return;
       const token = getTurnstileToken();
       if (!token) return;
 
@@ -283,7 +283,7 @@
         return;
       }
 
-      if (registerBtn.disabled || loginBtn.disabled) return;
+      if (registerBtn.disabled || loginBtn.disabled || recoverBtn.disabled) return;
       const token = getTurnstileToken();
       if (!token) return;
 
@@ -334,22 +334,22 @@
         return;
       }
 
-      setLoading(recoverBtn, "Keresés...");
+      if (registerBtn.disabled || loginBtn.disabled || recoverBtn.disabled) return;
+      const token = getTurnstileToken();
+      if (!token) return;
+      setLoading(recoverBtn, "Küldés...");
       try {
-        const data = await sendRequest({ action: "recover", email, device_id: deviceId });
+        const data = await sendRequest({ action: "recover", email, device_id: deviceId, turnstile_token: token });
         if (!data.ok) {
-          showError(data.error || "Nem sikerült lekérni a kódot.");
+          showError(data.error || "Nem sikerült a kódkérés.");
           return;
         }
-
-        localStorage.setItem("saved_email", email);
-        localStorage.setItem("saved_code", data.access_code);
-        codeInput.value = data.access_code;
-        showCodeResult(data.access_code);
+        showOk(data.message);
       } catch (error) {
         showError(error.message || "Kapcsolódási hiba.");
       } finally {
         clearLoading(recoverBtn);
+        window.turnstile.reset(loginWidget);
       }
     });
   </script>
