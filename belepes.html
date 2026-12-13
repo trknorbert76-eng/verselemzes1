@@ -1,481 +1,340 @@
 <!doctype html>
 <html lang="hu">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Belépés</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Belépés</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      color: #eee;
+      font-family: Georgia, serif;
+    }
 
-<style>
-body{
-  margin:0;
-  background:#111;
-  color:#eee;
-  font-family:Georgia,serif;
-}
+    .wrap { max-width: 520px; margin: 80px auto; padding: 30px 20px; }
 
-.wrap{
-  max-width:520px;
-  margin:80px auto;
-  padding:30px 20px;
-}
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 16px;
+      padding: 24px;
+    }
 
-.card{
-  background:#1a1a1a;
-  border:1px solid #333;
-  border-radius:16px;
-  padding:24px;
-}
+    h1 { margin-top: 0; color: #d6b36a; }
+    .intro { color: #bbb; line-height: 1.6; margin-bottom: 24px; }
 
-h1{
-  margin-top:0;
-  color:#d6b36a;
-}
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #444;
+      background: #111;
+      color: #eee;
+      font-size: 1rem;
+      margin-bottom: 16px;
+    }
 
-.intro{
-  color:#bbb;
-  line-height:1.6;
-  margin-bottom:24px;
-}
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #d6b36a;
+      color: #111;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
 
-input{
-  width:100%;
-  box-sizing:border-box;
-  padding:14px;
-  border-radius:10px;
-  border:1px solid #444;
-  background:#111;
-  color:#eee;
-  font-size:1rem;
-  margin-bottom:16px;
-}
+    .secondary, .iconBtn, .eyeBtn {
+      background: #2b2b2b;
+      color: #eee;
+      border: 1px solid #444;
+    }
 
-button{
-  width:100%;
-  padding:14px;
-  border:none;
-  border-radius:10px;
-  background:#d6b36a;
-  color:#111;
-  font-weight:bold;
-  font-size:1rem;
-  cursor:pointer;
-  margin-bottom:12px;
-}
+    .smallBtn {
+      width: auto;
+      padding: 8px 14px;
+      font-size: .9rem;
+      margin-top: 4px;
+      background: #1f1f1f;
+      color: #d6b36a;
+      border: 1px solid #444;
+    }
 
-.secondary{
-  background:#2b2b2b;
-  color:#eee;
-  border:1px solid #444;
-}
+    .error { margin-top: 16px; color: #ff9b9b; line-height: 1.5; }
+    .ok { margin-top: 16px; color: #b7efb7; line-height: 1.5; white-space: pre-wrap; }
+    .codeBox { display: flex; align-items: center; gap: 8px; margin: 12px 0 18px; }
 
-  .smallBtn{
-  width:auto;
-  padding:8px 14px;
-  font-size:0.9rem;
-  margin-top:4px;
-  background:#1f1f1f;
-  color:#d6b36a;
-  border:1px solid #444;
-}
+    .codeMasked {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      background: #111;
+      border: 1px solid #444;
+      color: #b7efb7;
+      font-family: "Courier New", monospace;
+    }
 
-.error{
-  margin-top:16px;
-  color:#ff9b9b;
-  line-height:1.5;
-}
+    .iconBtn { width: auto; padding: 10px 12px; margin: 0; }
+    .passwordWrap { position: relative; }
+    .passwordWrap input { padding-right: 52px; }
 
-.ok{
-  margin-top:16px;
-  color:#b7efb7;
-  line-height:1.5;
-  white-space:pre-wrap;
-}
+    .eyeBtn {
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      width: auto;
+      padding: 7px 10px;
+      margin: 0;
+    }
 
-  .codeBox{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  margin:12px 0 18px;
-}
-
-.codeMasked{
-  flex:1;
-  padding:12px;
-  border-radius:10px;
-  background:#111;
-  border:1px solid #444;
-  color:#b7efb7;
-  font-family:"Courier New", monospace;
-}
-
-.iconBtn{
-  width:auto;
-  padding:10px 12px;
-  margin:0;
-  background:#2b2b2b;
-  color:#eee;
-  border:1px solid #444;
-}
-.passwordWrap{
-  position:relative;
-}
-
-.passwordWrap input{
-  padding-right:52px;
-}
-
-.eyeBtn{
-  position:absolute;
-  right:8px;
-  top:8px;
-  width:auto;
-  padding:7px 10px;
-  margin:0;
-  background:#2b2b2b;
-  color:#eee;
-  border:1px solid #444;
-}
-  
-</style>
+    #loginTurnstile { margin-bottom: 12px; }
+  </style>
 </head>
-
 <body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Versminőség-elemző</h1>
+      <div class="intro">
+        Regisztrálj email címmel vagy lépj be a meglévő hozzáférési kódoddal.
+      </div>
 
-<div class="wrap">
-  <div class="card">
+      <input type="email" id="emailInput" placeholder="Email címed" aria-label="Email címed">
+      <div class="passwordWrap">
+        <input type="password" id="codeInput" placeholder="Belépőkód (ha már van)" aria-label="Belépőkód">
+        <button type="button" id="togglePasswordBtn" class="eyeBtn" aria-label="Belépőkód megjelenítése vagy elrejtése">👁</button>
+      </div>
 
-    <h1>Versminőség-elemző</h1>
+      <button type="button" id="registerBtn">Új regisztráció</button>
 
-    <div class="intro">
-      Regisztrálj email címmel vagy lépj be a meglévő hozzáférési kódoddal.
+      <div
+        id="loginTurnstile"
+        class="cf-turnstile"
+        data-sitekey="SAJAT_SITE_KEY"
+        data-action="login"
+        data-theme="dark"
+        data-language="hu"
+        data-size="flexible"
+      ></div>
+
+      <button type="button" id="loginBtn" class="secondary">Belépés meglévő kóddal</button>
+      <button type="button" id="recoverBtn" class="smallBtn">Elfelejtett kód</button>
+      <div id="message" aria-live="polite"></div>
+
+      <template id="codeResult">
+        <div>A belépőkódod:</div>
+        <div class="codeBox">
+          <div class="codeMasked">••••••••••</div>
+          <button type="button" class="iconBtn toggleCode" aria-label="Kód megjelenítése vagy elrejtése">👁</button>
+          <button type="button" class="iconBtn copyCode" aria-label="Kód másolása">📋</button>
+        </div>
+        <div>Másold be ezt a belépőkód mezőbe.</div>
+      </template>
     </div>
-
-    <input
-      type="email"
-      id="emailInput"
-      placeholder="Email címed"
-    />
-
-  <div class="passwordWrap">
-  <input
-    type="password"
-    id="codeInput"
-    placeholder="Belépőkód (ha már van)"
-  />
-  <button type="button" id="togglePasswordBtn" class="eyeBtn">👁</button>
-</div>
-
-    <button id="registerBtn">
-      Új regisztráció
-    </button>
-
-    <button id="loginBtn" class="secondary">
-      Belépés meglévő kóddal
-    </button>
-
-    <button id="recoverBtn" class="smallBtn">
-  Elfelejtett kód
-</button>
-
-    <div id="message"></div>
-
   </div>
-</div>
 
-<script>
+  <script>
+    const WORKER_URL = "https://belepes-public.trknorbert76.workers.dev";
+    const emailInput = document.getElementById("emailInput");
+    const codeInput = document.getElementById("codeInput");
+    const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+    const registerBtn = document.getElementById("registerBtn");
+    const loginBtn = document.getElementById("loginBtn");
+    const recoverBtn = document.getElementById("recoverBtn");
+    const loginWidget = document.getElementById("loginTurnstile");
+    const message = document.getElementById("message");
 
-const WORKER_URL =
-  "https://belepes-public.trknorbert76.workers.dev";
+    emailInput.value = localStorage.getItem("saved_email") || "";
+    codeInput.value = localStorage.getItem("saved_code") || "";
 
-const emailInput = document.getElementById("emailInput");
-const codeInput = document.getElementById("codeInput");
-
-  const togglePasswordBtn =
-  document.getElementById("togglePasswordBtn");
-
-togglePasswordBtn.onclick = () => {
-  codeInput.type =
-    codeInput.type === "password" ? "text" : "password";
-
-  togglePasswordBtn.textContent =
-    codeInput.type === "password" ? "👁" : "🙈";
-};
-
-  
-
-const registerBtn = document.getElementById("registerBtn");
-const loginBtn = document.getElementById("loginBtn");
-  const recoverBtn =
-  document.getElementById("recoverBtn");
-
-const message = document.getElementById("message");
-
-  emailInput.value = localStorage.getItem("saved_email") || "";
-codeInput.value = localStorage.getItem("saved_code") || "";
-
-// DEVICE ID
-
-let deviceId = localStorage.getItem("device_id");
-
-if (!deviceId) {
-  deviceId = crypto.randomUUID();
-  localStorage.setItem("device_id", deviceId);
-}
-
-function showError(text) {
-  message.className = "error";
-  message.textContent = text;
-}
-
-function showOk(text) {
-  message.className = "ok";
-  message.textContent = text;
-}
-let lastAccessCode = "";
-
-function showCodeResult(title, code, extraText = "") {
-  lastAccessCode = code;
-
-  message.className = "ok";
-  message.innerHTML = `
-${title}
-
-<div class="codeBox">
-  <div id="shownCode" class="codeMasked">••••••••••</div>
-  <button type="button" id="toggleCodeBtn" class="iconBtn">👁</button>
-  <button type="button" id="copyCodeBtn" class="iconBtn">📋</button>
-</div>
-
-${extraText}
-`;
-
-  let visible = false;
-
-  document.getElementById("toggleCodeBtn").onclick = () => {
-    visible = !visible;
-
-    document.getElementById("shownCode").textContent =
-      visible ? lastAccessCode : "••••••••••";
-  };
-
-  document.getElementById("copyCodeBtn").onclick = async () => {
-    await navigator.clipboard.writeText(lastAccessCode);
-    codeInput.value = lastAccessCode;
-    showOk("A kód kimásolva és bekerült a belépőkód mezőbe.");
-  };
-}
-  
-
-function setLoading(button, loadingText) {
-  button.disabled = true;
-  button.dataset.original = button.textContent;
-  button.textContent = loadingText;
-}
-
-function clearLoading(button) {
-  button.disabled = false;
-  button.textContent = button.dataset.original;
-}
-
-// ========================
-// REGISZTRÁCIÓ
-// ========================
-
-registerBtn.addEventListener("click", async () => {
-
-  const email =
-    emailInput.value.trim().toLowerCase();
-
-  if (!email || !email.includes("@")) {
-    showError("Adj meg egy érvényes email címet.");
-    return;
-  }
-
-  setLoading(registerBtn, "Regisztráció...");
-
-  try {
-
-    const response = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        action: "register",
-        email,
-        device_id: deviceId
-      })
-    });
-
-    const data = await response.json();
-
-    if (!data.ok) {
-      showError(data.error || "Sikertelen regisztráció.");
-      return;
+    let deviceId = localStorage.getItem("device_id");
+    if (!deviceId) {
+      deviceId = crypto.randomUUID();
+      localStorage.setItem("device_id", deviceId);
     }
 
-localStorage.setItem("saved_email", email);
+    togglePasswordBtn.onclick = () => {
+      codeInput.type = codeInput.type === "password" ? "text" : "password";
+      togglePasswordBtn.textContent = codeInput.type === "password" ? "👁" : "🙈";
+    };
 
-showOk(
-  `A belépőkódot elküldtük emailben.
-
-Nézd meg a Spam / Promóciók mappát is.
-
-Ingyenes elemzések: ${data.free_uses}
-
-${data.warning || ""}`
-);
-
-  } catch (err) {
-
-    showError(
-      err.message || "Kapcsolódási hiba."
-    );
-
-  } finally {
-
-    clearLoading(registerBtn);
-
-  }
-});
-
-// ========================
-// BELÉPÉS
-// ========================
-
-loginBtn.addEventListener("click", async () => {
-
-  const email =
-    emailInput.value.trim().toLowerCase();
-
-  const code =
-    codeInput.value.trim();
-
-  if (!email || !email.includes("@")) {
-    showError("Adj meg egy érvényes email címet.");
-    return;
-  }
-
-  if (!code) {
-    showError("Add meg a belépőkódot.");
-    return;
-  }
-
-  setLoading(loginBtn, "Belépés...");
-
-  try {
-
-    const response = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        action: "login",
-        email,
-        code,
-        device_id: deviceId,
-         reset: true
-      })
-    });
-
-    const data = await response.json();
-
-    if (!data.ok) {
-      showError(data.error || "Sikertelen belépés.");
-      return;
+    function showError(text) {
+      message.className = "error";
+      message.textContent = text;
     }
 
-    localStorage.setItem("paid_access_ok", "1");
-    localStorage.setItem("user_email", email);
-
-    localStorage.setItem("saved_email", email);
-localStorage.setItem("saved_code", code);
-
-    localStorage.setItem("free_uses", String(data.free_uses ?? 0));
-localStorage.setItem("paid_uses", String(data.paid_uses ?? 0));
-
-
-    showOk("Belépés sikeres...");
-
-    setTimeout(() => {
-      window.location.href = "index.html";
-    }, 700);
-
-  } catch (err) {
-
-    showError(
-      err.message || "Kapcsolódási hiba."
-    );
-
-  } finally {
-
-    clearLoading(loginBtn);
-
-  }
-});
-
-  // ========================
-// ELFELEJTETT KÓD
-// ========================
-
-recoverBtn.addEventListener("click", async () => {
-
-  const email =
-    emailInput.value.trim().toLowerCase();
-
-  if (!email || !email.includes("@")) {
-    showError("Add meg az email címedet.");
-    return;
-  }
-
-  setLoading(recoverBtn, "Keresés...");
-
-  try {
-
-    const response = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        action: "recover",
-        email,
-        device_id: deviceId
-      })
-    });
-
-    const data = await response.json();
-
-    if (!data.ok) {
-      showError(data.error || "Nem sikerült lekérni a kódot.");
-      return;
+    function showOk(text) {
+      message.className = "ok";
+      message.textContent = text;
     }
 
-  localStorage.setItem("saved_email", email);
-localStorage.setItem("saved_code", data.access_code);
-codeInput.value = data.access_code;  
+    function showCodeResult(code) {
+      const result = document.getElementById("codeResult").content.cloneNode(true);
+      const shownCode = result.querySelector(".codeMasked");
+      let visible = false;
 
-showCodeResult(
-  "A belépőkódod:",
-  data.access_code,
-  "Másold be ezt a belépőkód mezőbe."
-);
+      result.querySelector(".toggleCode").onclick = () => {
+        visible = !visible;
+        shownCode.textContent = visible ? code : "••••••••••";
+      };
 
-  } catch (err) {
+      result.querySelector(".copyCode").onclick = async () => {
+        await navigator.clipboard.writeText(code);
+        codeInput.value = code;
+        showOk("A kód kimásolva és bekerült a belépőkód mezőbe.");
+      };
 
-    showError(
-      err.message || "Kapcsolódási hiba."
-    );
+      message.className = "ok";
+      message.replaceChildren(result);
+    }
 
-  } finally {
+    function setLoading(button, text) {
+      button.disabled = true;
+      button.dataset.original = button.textContent;
+      button.textContent = text;
+    }
 
-    clearLoading(recoverBtn);
+    function clearLoading(button) {
+      button.disabled = false;
+      button.textContent = button.dataset.original;
+    }
 
-  }
-});
+    async function sendRequest(payload) {
+      const response = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      return response.json();
+    }
 
-</script>
+    registerBtn.addEventListener("click", async () => {
+      const email = emailInput.value.trim().toLowerCase();
+      if (!email || !email.includes("@")) {
+        showError("Adj meg egy érvényes email címet.");
+        return;
+      }
 
+      setLoading(registerBtn, "Regisztráció...");
+      try {
+        const data = await sendRequest({ action: "register", email, device_id: deviceId });
+        if (!data.ok) {
+          showError(data.error || "Sikertelen regisztráció.");
+          return;
+        }
+
+        localStorage.setItem("saved_email", email);
+        showOk([
+          "A belépőkódot elküldtük emailben.",
+          "Nézd meg a Spam / Promóciók mappát is.",
+          "Ingyenes elemzések: " + data.free_uses,
+          data.warning
+        ].filter(Boolean).join("\n\n"));
+      } catch (error) {
+        showError(error.message || "Kapcsolódási hiba.");
+      } finally {
+        clearLoading(registerBtn);
+      }
+    });
+
+    loginBtn.addEventListener("click", async () => {
+      const email = emailInput.value.trim().toLowerCase();
+      const code = codeInput.value.trim();
+
+      if (!email || !email.includes("@")) {
+        showError("Adj meg egy érvényes email címet.");
+        return;
+      }
+
+      if (!code) {
+        showError("Add meg a belépőkódot.");
+        return;
+      }
+
+      const turnstile = window.turnstile;
+      let token;
+      try {
+        token = turnstile?.getResponse(loginWidget);
+      } catch {
+        showError("A robotellenőrzés nem töltődött be. Frissítsd az oldalt.");
+        return;
+      }
+
+      if (!token) {
+        showError("Várd meg a robotellenőrzést, vagy pipáld be a jelölőnégyzetet.");
+        return;
+      }
+
+      setLoading(loginBtn, "Belépés...");
+      let redirecting = false;
+
+      try {
+        const data = await sendRequest({
+          action: "login",
+          email,
+          code,
+          device_id: deviceId,
+          reset: true,
+          turnstile_token: token
+        });
+
+        if (!data.ok) {
+          showError(data.error || "Sikertelen belépés.");
+          return;
+        }
+
+        localStorage.setItem("paid_access_ok", "1");
+        localStorage.setItem("user_email", email);
+        localStorage.setItem("saved_email", email);
+        localStorage.setItem("saved_code", code);
+        localStorage.setItem("free_uses", String(data.free_uses ?? 0));
+        localStorage.setItem("paid_uses", String(data.paid_uses ?? 0));
+
+        showOk("Belépés sikeres...");
+        redirecting = true;
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 700);
+      } catch (error) {
+        showError(error.message || "Kapcsolódási hiba.");
+      } finally {
+        if (!redirecting) {
+          clearLoading(loginBtn);
+          turnstile.reset(loginWidget);
+        }
+      }
+    });
+
+    recoverBtn.addEventListener("click", async () => {
+      const email = emailInput.value.trim().toLowerCase();
+      if (!email || !email.includes("@")) {
+        showError("Add meg az email címedet.");
+        return;
+      }
+
+      setLoading(recoverBtn, "Keresés...");
+      try {
+        const data = await sendRequest({ action: "recover", email, device_id: deviceId });
+        if (!data.ok) {
+          showError(data.error || "Nem sikerült lekérni a kódot.");
+          return;
+        }
+
+        localStorage.setItem("saved_email", email);
+        localStorage.setItem("saved_code", data.access_code);
+        codeInput.value = data.access_code;
+        showCodeResult(data.access_code);
+      } catch (error) {
+        showError(error.message || "Kapcsolódási hiba.");
+      } finally {
+        clearLoading(recoverBtn);
+      }
+    });
+  </script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </body>
 </html>
