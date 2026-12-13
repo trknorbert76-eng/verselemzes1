@@ -109,7 +109,7 @@
         <button type="button" id="togglePasswordBtn" class="eyeBtn" aria-label="Belépőkód megjelenítése vagy elrejtése">👁</button>
       </div>
 
-      <button type="button" id="registerBtn">Új regisztráció</button>
+
 
       <div
         id="loginTurnstile"
@@ -121,6 +121,7 @@
         data-size="flexible"
       ></div>
 
+      <button type="button" id="registerBtn">Új regisztráció</button>
       <button type="button" id="loginBtn" class="secondary">Belépés meglévő kóddal</button>
       <button type="button" id="recoverBtn" class="smallBtn">Elfelejtett kód</button>
       <div id="message" aria-live="polite"></div>
@@ -203,6 +204,23 @@
       button.textContent = button.dataset.original;
     }
 
+    function getTurnstileToken() {
+      const turnstile = window.turnstile;
+      let token;
+      try {
+        token = turnstile?.getResponse(loginWidget);
+      } catch {
+        showError("A robotellenőrzés nem töltődött be. Frissítsd az oldalt.");
+        return null;
+      }
+
+      if (!token) {
+        showError("Várd meg a robotellenőrzést, vagy pipáld be a jelölőnégyzetet.");
+        return null;
+      }
+      return token;
+    }
+
     async function sendRequest(payload) {
       const response = await fetch(WORKER_URL, {
         method: "POST",
@@ -219,9 +237,18 @@
         return;
       }
 
+      if (registerBtn.disabled || loginBtn.disabled) return;
+      const token = getTurnstileToken();
+      if (!token) return;
+
       setLoading(registerBtn, "Regisztráció...");
       try {
-        const data = await sendRequest({ action: "register", email, device_id: deviceId });
+        const data = await sendRequest({
+          action: "register",
+          email,
+          device_id: deviceId,
+          turnstile_token: token
+        });
         if (!data.ok) {
           showError(data.error || "Sikertelen regisztráció.");
           return;
@@ -238,6 +265,7 @@
         showError(error.message || "Kapcsolódási hiba.");
       } finally {
         clearLoading(registerBtn);
+        window.turnstile.reset(loginWidget);
       }
     });
 
@@ -255,19 +283,9 @@
         return;
       }
 
-      const turnstile = window.turnstile;
-      let token;
-      try {
-        token = turnstile?.getResponse(loginWidget);
-      } catch {
-        showError("A robotellenőrzés nem töltődött be. Frissítsd az oldalt.");
-        return;
-      }
-
-      if (!token) {
-        showError("Várd meg a robotellenőrzést, vagy pipáld be a jelölőnégyzetet.");
-        return;
-      }
+      if (registerBtn.disabled || loginBtn.disabled) return;
+      const token = getTurnstileToken();
+      if (!token) return;
 
       setLoading(loginBtn, "Belépés...");
       let redirecting = false;
@@ -304,7 +322,7 @@
       } finally {
         if (!redirecting) {
           clearLoading(loginBtn);
-          turnstile.reset(loginWidget);
+          window.turnstile.reset(loginWidget);
         }
       }
     });
