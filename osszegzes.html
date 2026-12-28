@@ -215,9 +215,17 @@
         </div>
       </div>
     </div>
+    <div class="card" id="originV64Card" hidden style="border:1px solid #d6b36a; margin-top:18px;">
+      <h2 id="originV64Label" style="font-size:1.55rem; margin:0 0 20px;"></h2>
+      <div id="originV64AiText"></div>
+      <progress id="originV64Ai" max="100" style="width:100%;height:12px;accent-color:#ff6969; margin:6px 0 16px;"></progress>
+      <div id="originV64HumanText"></div>
+      <progress id="originV64Human" max="100" style="width:100%;height:12px;accent-color:#62d59a; margin-top:6px;"></progress>
+      <p style="font-size:0.78rem; color:#aaa; margin:14px 0 0; line-height:1.5;">A százalékok a mérőrendszer pontozását jelzik, nem a szerzőség valószínűségét. A besorolás statisztikai nyelvi mérésen alapul, és nem bizonyítja a szerzőséget.</p>
+    </div>
 <!-- WOLKER AI SZŰRŐ TESZT ABLAK -->
     <div class="card" style="border: 1px solid #d6b36a; background: #161410; margin-top: 18px;">
-      <h2 style="color: #d6b36a; margin-top: 0;">Szövegkarakter-elemző</h2>
+      <h2 id="originV64Toggle" style="color: #d6b36a; margin-top: 0; cursor: pointer;">Szövegkarakter-elemző</h2>
       
       <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 14px;">
       <div style="text-align:center;">
@@ -363,7 +371,7 @@
   }
 
   function renderSummary() {
-    poemTextEl.textContent = poem;
+    poemTextEl.textContent = [sessionStorage.getItem("poem_title"), poem].filter(Boolean).join("\n\n");
 
     styleLabelEl.textContent = kind.style_label || "Nincs megadva";
     styleTraitsEl.textContent =
@@ -614,6 +622,29 @@ summaryEl.textContent = finalAiSummary
     sessionStorage.clear();
     window.location.href = "index.html";
   }
+function renderOriginV64() {
+  const result = getStoredPack("analysis_origin_v64");
+  if (!result || result.analysisId !== sessionStorage.getItem("analysis_id") || !Number.isFinite(result.ai) || !Number.isFinite(result.human)) return;
+  const labels = {
+    AI: ["AI-alkotásra utaló mintázat", "#ff6969"],
+    Emberi: ["Emberi alkotásra utaló mintázat", "#62d59a"],
+    Bizonytalan: ["Bizonytalan eredet", "#ffd166"]
+  };
+  const label = labels[result.label];
+  if (!label) return;
+  const heading = document.getElementById("originV64Label");
+  heading.textContent = label[0]; heading.style.color = label[1];
+  const fmt = n => n.toLocaleString("hu-HU", {maximumFractionDigits:2});
+  for (const [key, name, value] of [["Ai", "AI-mintázat", result.ai], ["Human", "Emberi mintázat", result.human]]) {
+    document.getElementById("originV64" + key + "Text").textContent = name + " – " + fmt(value) + "%";
+    document.getElementById("originV64" + key).value = value;
+  }
+  const card = document.getElementById("originV64Card");
+  const toggle = document.getElementById("originV64Toggle");
+  card.hidden = true;
+  toggle.onclick = () => { card.hidden = !card.hidden; };
+}
+renderOriginV64();
 function renderWolkerResult() {
   const scoreBox = document.getElementById("wolkerScoreBox");
   const statusText = document.getElementById("wolkerStatusText");
@@ -677,6 +708,7 @@ function renderWolkerResult() {
 
 // Az indexben már elkészült eredmény megjelenítése
 renderWolkerResult();
+
 </script>
 
 </body>
