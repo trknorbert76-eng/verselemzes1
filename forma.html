@@ -863,7 +863,7 @@ function runAnalysis() {
   document.getElementById("likelyForm").textContent=summary;
   document.getElementById("finalDetails").textContent=formatResult(d);
   // Egyetlen kiválasztott mérés; a régi Index kulcsneve megmarad kompatibilitásból.
-  const result={poem:text, title:explicitTitle||null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, uniform_stanzas:x.uniform_stanzas, uniform_stanza_percent:x.uniform_stanza_percent, stanza_mean_changes:x.stanza_mean_changes, likelyForm:(explicitTitle?"Megadott cím: "+explicitTitle+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
+  const result={poem:text, title:explicitTitle||null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence??null, pattern_percent:percent, uniform_stanzas:x.uniform_stanzas, uniform_stanza_percent:x.uniform_stanza_percent, stanza_mean_changes:x.stanza_mean_changes, likelyForm:(explicitTitle?"Megadott cím: "+explicitTitle+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
   sessionStorage.setItem("analysis_form",JSON.stringify(result));
 }
 const savedPoem = sessionStorage.getItem("poem");
