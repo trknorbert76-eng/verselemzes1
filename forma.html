@@ -836,16 +836,14 @@ function classify(data, known) {
 function runAnalysis() {
   const text = document.getElementById("poemInput").value.trim();
   if (!text) { alert("Másolj be egy verset."); return; }
-  const firstLine = text.split(/\r?\n/)[0].trim();
-  const withData = analyzeText(text), withoutData = analyzeText(removeFirstLine(text));
-  const a = bestForm(withData), b = bestForm(withoutData);
-  const separated = /^.*\r?\n[ \t]*\r?\n/.test(text);
-  const titleExcluded = withoutData.total_lines>=2 && !detectSectionHeader(firstLine) && ((b?.confidence||0)>(a?.confidence||0) || (separated && firstLine.split(/\s+/).length<=8 && (b?.confidence||0)>=(a?.confidence||0)));
-  const d = titleExcluded ? withoutData : withData, known = titleExcluded ? b : a, x=d.extra;
+  const explicitTitle = text === sessionStorage.getItem("poem") ? (sessionStorage.getItem("poem_title") || "") : "";
+  const firstLine = explicitTitle;
+  const titleExcluded = false;
+  const d = analyzeText(text), known = bestForm(d), x=d.extra;
   const category=classify(d,known), percent=x.pattern_matches>=2 ? Math.round(100*x.pattern_matches/Math.max(1,d.stanza_count)) : null;
   const formType = known && /haiku|tanka|sedóka|szonett|villanella|pantum|sestina|triolet|rondeau|rondel/.test(known.form) ? known.form : category;
   const summary = [
-    `Felismert cím: ${titleExcluded ? firstLine : "nem azonosított"}`,
+    `Megadott cím: ${explicitTitle || "nincs"}`,
     `Sorok száma: ${d.total_lines}`,
     `Versszakok száma: ${d.stanza_count}`,
     `Strófaszerkezet: ${d.stanza_line_counts.join("–")}`,
@@ -865,7 +863,7 @@ function runAnalysis() {
   document.getElementById("likelyForm").textContent=summary;
   document.getElementById("finalDetails").textContent=formatResult(d);
   // Egyetlen kiválasztott mérés; a régi Index kulcsneve megmarad kompatibilitásból.
-  const result={poem:text, title:titleExcluded?firstLine:null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, uniform_stanzas:x.uniform_stanzas, uniform_stanza_percent:x.uniform_stanza_percent, stanza_mean_changes:x.stanza_mean_changes, likelyForm:(titleExcluded?"Valószínű cím: "+firstLine+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
+  const result={poem:text, title:explicitTitle||null, title_excluded:titleExcluded, form_type:formType, classification:category, confidence:known?.confidence||0, pattern_percent:percent, uniform_stanzas:x.uniform_stanzas, uniform_stanza_percent:x.uniform_stanza_percent, stanza_mean_changes:x.stanza_mean_changes, likelyForm:(explicitTitle?"Megadott cím: "+explicitTitle+"\n":"")+summary, [titleExcluded?"withoutData":"withData"]:d};
   sessionStorage.setItem("analysis_form",JSON.stringify(result));
 }
 const savedPoem = sessionStorage.getItem("poem");
