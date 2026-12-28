@@ -357,10 +357,12 @@ function renderResult(result) {
         savedForm.form_type ||
         "Nem azonosítható egyértelműen";
 
-      formReasoningEl.textContent = [
-        savedForm.classification || "",
-        `Bizonyosság: ${savedForm.confidence ?? 0}%`
-      ].filter(Boolean).join(" · ");
+   formReasoningEl.textContent = [
+  savedForm.classification || "",
+  savedForm.confidence > 0
+    ? `Bizonyosság: ${savedForm.confidence}%`
+    : ""
+].filter(Boolean).join(" · ");
 
     } catch (e) {
       console.error("A formaelemzés nem tölthető be:", e);
