@@ -498,7 +498,10 @@ font-family: "Courier New", monospace;
 
   <button id="termsAcceptBtn" disabled>Elfogadom és indítom az elemzést</button>
 </div>
-  <textarea id="poemInput" placeholder="Illeszd be ide a versed..."></textarea>
+  <label for="poemTitle" style="display:block;margin:12px 0 6px;color:#ddd">A vers címe (nem kötelező)</label>
+<input id="poemTitle" type="text" placeholder="A vers címe" maxlength="500" style="width:100%;box-sizing:border-box;padding:12px;background:#1b1b1b;color:#eee;border:1px solid #444;border-radius:12px;font:inherit;margin-bottom:12px">
+<label for="poemInput" style="display:block;margin-bottom:6px;color:#ddd">A vers szövege (cím nélkül)</label>
+<textarea id="poemInput" placeholder="Illeszd be ide a versed, cím nélkül..."></textarea>
 
 <div class="btnRow">
   <button id="analyzeBtn">Elemzés</button>
@@ -701,6 +704,8 @@ if (userTopBox && userEmail) {
 }
 
 const poemInput = document.getElementById("poemInput");
+const poemTitle = document.getElementById("poemTitle");
+poemTitle.value = sessionStorage.getItem("poem_title") || "";
  poemInput.value = sessionStorage.getItem("poemText") || "";
 const errorBox = document.getElementById("errorBox");
 const okBox = document.getElementById("okBox");
@@ -1354,6 +1359,7 @@ btn.onclick = () => {
 }
 
 function clearStepStorage() {
+  sessionStorage.removeItem("analysis_origin_v64");
   languageMeaningRunId++;
   sessionStorage.removeItem(AB_CACHE_KEY);
   sessionStorage.removeItem(AB_STATUS_KEY);
@@ -1749,7 +1755,7 @@ async function startDepthAnalysis(poem) {
     const depthResponse = await fetch(DEPTH_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ poem, previous })
+      body: JSON.stringify({ poem, title: sessionStorage.getItem("poem_title") || "", previous })
     });
 
     const depthData = await depthResponse.json();
@@ -1805,7 +1811,7 @@ async function startImpactAnalysis(poem) {
     const impactResponse = await fetch(IMPACT_WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ poem, previous })
+      body: JSON.stringify({ poem, title: sessionStorage.getItem("poem_title") || "", previous })
     });
 
     const impactData = await impactResponse.json();
@@ -1835,6 +1841,155 @@ async function startImpactAnalysis(poem) {
     throw err;
   }
 }
+
+// V6.4: eredeti számítások, elkülönített névtérben.
+const measureOriginV64 = (() => {
+function moments(a){if(!a.length)return null;const mean=a.reduce((s,x)=>s+x,0)/a.length;return {n:a.length,mean,sd:Math.sqrt(a.reduce((s,x)=>s+(x-mean)**2,0)/a.length),ppl:Math.exp(mean)}}
+function wordProfile(d){const text=d.text, ts=d.tokens; if(typeof text!=='string'||!Array.isArray(ts)||ts.map(t=>t.text).join('')!==text)throw Error('Hiányos tokenadatok.');const words=[];let skipped=0;for(const m of text.matchAll(/\p{L}[\p{L}\p{M}]*(?:[-’']\p{L}[\p{L}\p{M}]*)*/gu)){const from=m.index,to=from+m[0].length;const a=ts.filter(t=>t.from<to&&t.to>from);if(!a.length||a[0].from>from||a.at(-1).to<to||a.some(t=>!Number.isFinite(t.logprob)||t.logprob>0||/\S/u.test(text.slice(t.from,Math.max(t.from,from)))||/\S/u.test(text.slice(Math.min(t.to,to),t.to)))){skipped++;continue}const s=a.reduce((s,t)=>s-t.logprob,0);words.push({text:m[0],from,to,s,n:a.length,normalized:s/Array.from(m[0]).length});}return {words,skipped,raw:moments(words.map(w=>w.s)),normalized:moments(words.map(w=>w.normalized))};}
+const version='V6.1';
+// Kísérleti kalibráció: 4 AI és 4 emberi vers tartományainak köztes határai.
+const rules=[
+ {name:'Átlagos meglepetés',key:'mean',threshold:6.005,scale:.285,sign:1,weight:2},
+ {name:'Tokenszórás',key:'sd',threshold:5.85,scale:.15,sign:1,weight:1.75},
+ {name:'Top 1',key:'top1',threshold:25.665,scale:1.845,sign:-1,weight:2},
+ {name:'Top 5',key:'top5',threshold:59.275,scale:.555,sign:-1,weight:.75},
+ {name:'Top 20',key:'top20',threshold:72.245,scale:.665,sign:-1,weight:.5},
+ {name:'Top 100',key:'top100',threshold:83.48,scale:.26,sign:-1,weight:.25},
+ {name:'Ritka tokenek',key:'rare',threshold:5.935,scale:.025,sign:1,weight:.25}
+];
+function extraProfile(d){const a=[],b=[],m=[];for(const l of d.lines){if(l.stats&&!/^\s*\d+\s*$/.test(l.text))m.push(l.stats.mean);let prev='';for(const t of l.tokens){const z=t.text,q=z.trimStart();if(q&&/^\p{L}/u.test(q)&&Number.isFinite(t.logprob)){const start=!prev||!/\p{L}$/u.test(prev)||/^\s/u.test(z);(start?a:b).push(t)}prev=z}}const stats=x=>{if(!x.length)return {n:0,mean:null,sd:null,top1:null,low:null};const v=x.map(t=>-t.logprob),mean=v.reduce((s,n)=>s+n,0)/v.length;return {n:v.length,mean,sd:Math.sqrt(v.reduce((s,n)=>s+(n-mean)**2,0)/v.length),top1:100*x.filter(t=>t.rank===1).length/x.length,low:100*v.filter(n=>n>=0&&n<.1).length/x.length}};return {start:stats(a),continuation:stats(b),adjacent:m.length>1?m.slice(1).reduce((s,n,i)=>s+Math.abs(n-m[i]),0)/(m.length-1):null};}
+const extraRules=[
+{name:'Szókezdés meglepetése ↑ emberi',key:'startMean',threshold:9,scale:1.5,sign:1,weight:1.40625},
+{name:'Szófolytatás meglepetése ↑ emberi',key:'contMean',threshold:2.24,scale:.65,sign:1,weight:1.875},
+{name:'Szófolytatás szórása ↑ emberi',key:'contSd',threshold:3.015,scale:.8,sign:1,weight:0.9375},
+{name:'Szófolytatás Top 1 ↓ emberi',key:'contTop',threshold:52.5,scale:10,sign:-1,weight:2.34375},
+{name:'0–0,1 nat szófolytatás ↓ emberi',key:'contLow',threshold:33,scale:12,sign:-1,weight:0.9375}
+];
+function classify(d,w){const x=extraProfile(d),values={...d.overall,startMean:x.start.mean,contMean:x.continuation.mean,contSd:x.continuation.sd,contTop:x.continuation.top1,contLow:x.continuation.low};const rows=[...rules,...extraRules].filter(r=>Number.isFinite(values[r.key])&&(!extraRules.includes(r)||Math.min(x.start.n,x.continuation.n)>=20)).map(r=>{const value=values[r.key],direction=Math.tanh(r.sign*(value-r.threshold)/r.scale);return {...r,value,direction,human:50*(1+direction),ai:50*(1-direction),contribution:r.weight*direction}});const total=rows.reduce((s,r)=>s+r.weight,0),baseHuman=50*(1+rows.reduce((s,r)=>s+r.contribution,0)/total),newRows=rows.filter(r=>extraRules.some(e=>e.key===r.key)),humanVotes=newRows.filter(r=>r.direction>0).length,humanBonus=newRows.length===5?(humanVotes===5?20:humanVotes===4?10:0):0,human=Math.min(100,baseHuman+humanBonus),ai=100-human;const short=!w.raw||w.raw.n<30||w.skipped/(w.raw.n+w.skipped)>.15;const label=short||Math.max(ai,human)<=55?'Bizonytalan':human>ai?'Emberi':'AI';return {version,label,reason:short?'Kevés vagy hiányos szóadat.':label==='Bizonytalan'?'Közeli iránypontszámok.':'Súlyozott közvetlen iránymérés.',human,ai,baseHuman,humanVotes,humanBonus,rows,extraProfile:x,uncertaintyBand:[45,55]};}
+function compareVersionsV63(c,w){
+ const ppl=w.raw?.ppl, ratio=w.raw?.n ? w.words.reduce((sum,v)=>sum+v.n,0)/w.raw.n:null;
+ const x=c.extraProfile, valid=Number.isFinite(ppl)&&w.raw.n>=30&&w.skipped/(w.raw.n+w.skipped)<=.15&&Number.isFinite(c.human);
+ const le=(v,t)=>Number.isFinite(v)&&v<=t, ge=(v,t)=>Number.isFinite(v)&&v>=t;
+ const p20=valid&&ppl<20000;
+ const high=valid&&ppl>=20000;
+ const flags={P20:p20,H1:high&&c.label==='AI'&&ge(ratio,2)&&ge(x.continuation.mean,2.4),H2:high&&c.label==='AI'&&ge(w.raw?.sd,7)&&le(x.start.sd,5.4),A1:high&&c.label==='Emberi'&&le(x.start.sd,6.4)&&le(ratio,1.9),A2:high&&c.label==='Emberi'&&le(w.normalized?.sd,2.8)&&le(ratio,2)};
+ function result(version,target,active){const changed=target&&target!==c.label;return {...c,version,label:changed?target:c.label,human:changed?(target==='Emberi'?56:44):c.human,ai:changed?(target==='AI'?56:44):c.ai,reason:changed?'Kísérleti felülbírálás: '+active.join(', '):active.length?'Megerősítve: '+active.join(', '):c.reason,activeRules:active,overridden:!!changed};}
+ const active=Object.keys(flags).filter(k=>flags[k]);
+ return {v61:c,v62:result('V6.2',flags.P20||flags.A1||flags.A2?'AI':flags.H1||flags.H2?'Emberi':null,active),v63:result('V6.3',p20?'AI':null,p20?['P20']:[]),flags,wordPerplexity:ppl,alignedTokensPerWord:ratio,eligible:valid};
+}
+const correctionThreshold=20000, overrideDirection=56;
+function applyV62(primary,w){
+ const x=primary.extraProfile;
+ const n=w.raw?.n??0, skipped=w.skipped;
+ const wordPpl=w.raw?.ppl??null;
+ const tokenPerWord=n>0?w.words.reduce((sum,word)=>sum+word.n,0)/n:null;
+ const values={wordPpl,wordSd:w.raw?.sd??null,letterSd:w.normalized?.sd??null,
+   startSd:x.start.sd,contMean:x.continuation.mean,contSd:x.continuation.sd,
+   adjacent:x.adjacent,tokenPerWord,verifiedWords:n,skippedWords:skipped,
+   startTokens:x.start.n,continuationTokens:x.continuation.n};
+ const sufficient=Number.isFinite(wordPpl)&&n>=30&&Number.isFinite(skipped)&&skipped/(n+skipped)<=.15;
+ const thirdEligible=sufficient&&wordPpl>=correctionThreshold&&Math.min(x.start.n,x.continuation.n)>=20;
+ const low=sufficient&&wordPpl<correctionThreshold;
+ const ge=(v,t)=>Number.isFinite(v)&&v>=t, le=(v,t)=>Number.isFinite(v)&&v<=t;
+ // Minden szabály az EREDETI V6.1 címkét olvassa; nincs láncolt átbillenés.
+ const checks=[
+   {id:'P20',title:'Szóperplexitás < 20 000',eligible:sufficient,hit:low,target:'AI'},
+   {id:'H1',title:'Token/szó ≥ 2,0 ÉS szófolytatás meglepetése ≥ 2,4',
+    eligible:thirdEligible&&primary.label==='AI',hit:thirdEligible&&primary.label==='AI'&&ge(tokenPerWord,2.0)&&ge(values.contMean,2.4),target:'Emberi'},
+   {id:'H2',title:'Szószórás ≥ 7,0 ÉS szókezdés szórása ≤ 5,4',
+    eligible:thirdEligible&&primary.label==='AI',hit:thirdEligible&&primary.label==='AI'&&ge(values.wordSd,7.0)&&le(values.startSd,5.4),target:'Emberi'},
+   {id:'A1',title:'Szókezdés szórása ≤ 6,4 ÉS token/szó ≤ 1,9',
+    eligible:thirdEligible&&primary.label==='Emberi',hit:thirdEligible&&primary.label==='Emberi'&&le(values.startSd,6.4)&&le(tokenPerWord,1.9),target:'AI'},
+   {id:'A2',title:'Betűszámra normalizált szórás ≤ 2,8 ÉS token/szó ≤ 2,0',
+    eligible:thirdEligible&&primary.label==='Emberi',hit:thirdEligible&&primary.label==='Emberi'&&le(values.letterSd,2.8)&&le(tokenPerWord,2.0),target:'AI'}
+ ];
+ const hits=checks.filter(check=>check.hit);
+ const label=hits.length?hits[0].target:primary.label;
+ const changed=label!==primary.label;
+ const human=changed?(label==='Emberi'?overrideDirection:100-overrideDirection):primary.human;
+ const ai=changed?100-human:primary.ai;
+ const reason=changed?'Feltételes V6.2 felülbírálás: '+hits.map(r=>r.id).join(', ')+'.':
+   hits.length?'Az eredeti '+primary.label+' irányt megerősítő feltétel: '+hits.map(r=>r.id).join(', ')+'.':
+   !sufficient?'A V6.1 besorolás változatlan: kevés vagy hiányos szóadat miatt nincs felülbírálás.':
+   'A V6.1 besorolás változatlan: nincs teljesülő felülbírálási feltétel.';
+ return {...primary,version:'V6.2',label,human,ai,reason,primaryV61:primary,
+  correction:{changed,confirmed:!changed&&hits.length>0,appliedRules:hits.map(r=>r.id),
+    thresholds:{wordPpl:correctionThreshold,overrideDirection,minimumWords:30,maximumSkippedFraction:.15,minimumStartAndContinuationTokens:20},
+    sufficient,thirdEligible,checks,values}};
+}
+
+// V6.4 is frozen on 2026-12-25 before the remaining 58 unseen poems.
+// V6.1, V6.2, V6.3 percentages are calculated exactly as in the released versions.
+// V6.4 does not reweight or manufacture a new percentage: it adopts V6.3 or V6.2.
+function adjudicateV64(v61,v62,v63,rawTop20,ratio){
+ const values=v62.correction.values;
+ const active=new Set(v62.correction.appliedRules);
+ const eligible=v61.label===v63.label&&v62.label!==v63.label;
+ const rules=[
+  {id:'A2',active:active.has('A2'),guard:true,target:'AI',
+   text:'A2: betűre normált szórás ≤ 2,8 ÉS illesztett token/szó ≤ 2,0',
+   evidence:[{name:'Betűre normált szórás',value:values.letterSd,threshold:2.8,operator:'≤'},{name:'Illesztett token/szó',value:ratio,threshold:2,operator:'≤'}]},
+  {id:'H1',active:active.has('H1'),guard:true,target:'Emberi',
+   text:'H1: illesztett token/szó ≥ 2,0 ÉS szófolytatás meglepetése ≥ 2,4',
+   evidence:[{name:'Illesztett token/szó',value:ratio,threshold:2,operator:'≥'},{name:'Szófolytatás meglepetése',value:values.contMean,threshold:2.4,operator:'≥'}]},
+  {id:'A1',active:active.has('A1'),guard:Number.isFinite(rawTop20)&&rawTop20>=70,target:'AI',
+   text:'A1 (szókezdés szórása ≤ 6,4 ÉS token/szó ≤ 1,9) + Top20 ≥ 70%',
+   evidence:[{name:'Szókezdés szórása',value:values.startSd,threshold:6.4,operator:'≤'},{name:'Illesztett token/szó',value:ratio,threshold:1.9,operator:'≤'},{name:'Top20 (%)',value:rawTop20,threshold:70,operator:'≥'}]},
+  {id:'H2',active:active.has('H2'),guard:Number.isFinite(ratio)&&ratio>=2,target:'Emberi',
+   text:'H2 (szószórás ≥ 7,0 ÉS szókezdés szórása ≤ 5,4) + token/szó ≥ 2,0',
+   evidence:[{name:'Szószórás',value:values.wordSd,threshold:7,operator:'≥'},{name:'Szókezdés szórása',value:values.startSd,threshold:5.4,operator:'≤'},{name:'Illesztett token/szó',value:ratio,threshold:2,operator:'≥'}]}
+ ].map(r=>({...r,accepted:eligible&&r.active&&r.guard}));
+ const acceptedRules=rules.filter(r=>r.accepted).map(r=>r.id);
+ const chosen=acceptedRules.length?v62:v63;
+ const acceptedModel=acceptedRules.length?'V6.2':'V6.3';
+ const allAgree=v61.label===v62.label&&v62.label===v63.label;
+ const signal=allAgree?'Egyetértés':new Set([v61.label,v62.label,v63.label]).size===3?'Erős ellentmondás':'Ellentmondás';
+ const reason=acceptedRules.length?'A V6.2 felülbírálását elfogadta: '+acceptedRules.join(', ')+'.':
+   allAgree?'Mindhárom mérő azonos címkét adott; a V6.3 eredménye marad.':
+   !eligible?'Nem a V6.2 egyedüli eltérése a V6.1 és V6.3 egyetértésétől; a V6.3 marad.':
+   'A V6.2 egyedül tér el, de egyik V6.4 elfogadási kapu sem teljesül; a V6.3 marad.';
+ return {...chosen,version:'V6.4',reason,acceptedModel,adjudication:{acceptedModel,acceptedRules,
+  signal,eligible,allAgree,reason,top20:rawTop20,alignedTokensPerWord:ratio,
+  wordPerplexity:values.wordPpl,v63Reason:v63.reason,rules,originalLabels:{v61:v61.label,v62:v62.label,v63:v63.label}}};
+}
+function compareVersions(c,w,d){
+ const original=compareVersionsV63(c,w);
+ const v62=applyV62(c,w);v62.activeRules=v62.correction.appliedRules;
+ const v63=original.v63;
+ const v64=adjudicateV64(c,v62,v63,d.overall.top20,original.alignedTokensPerWord);
+ const flags={P20:!!v63.activeRules?.includes('P20'),H1:false,H2:false,A1:false,A2:false};
+ for(const check of v62.correction.checks){if(check.id!=='P20')flags[check.id]=check.hit;}
+ return {...original,v62,v63,v64,flags,adjudication:v64.adjudication};
+}
+
+return async function(poem) {
+  const id = sessionStorage.getItem("analysis_id");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const text = poem.replace(/\r\n?/g, "\n").trim();
+    if (!text || text.length > 12000) return null;
+    const response = await fetch("https://verskritika-nyelvi-v2.trknorbert76.workers.dev", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({text}), signal: controller.signal
+    });
+    const d = await response.json();
+    if (!response.ok || d.error) throw new Error(d.error || response.status);
+    d.text = text;
+    const w = wordProfile(d);
+    const c = compareVersions(classify(d,w),w,d).v64;
+    if (!Number.isFinite(c.ai) || !Number.isFinite(c.human)) return null;
+    if (sessionStorage.getItem("analysis_id") === id && sessionStorage.getItem("poem") === poem) {
+      sessionStorage.setItem("analysis_origin_v64", JSON.stringify({analysisId:id, label:c.label, ai:c.ai, human:c.human}));
+    }
+    return c;
+  } catch (error) {
+    console.warn("V6.4 mérés:", error);
+    return null;
+  } finally { clearTimeout(timer); }
+};
+})();
+
 async function startWolkerAnalysis(poem) {
   try {
     const res = await fetch(WOLKER_WORKER_URL, {
@@ -1890,6 +2045,7 @@ async function startFinalSummary(poem) {
 
     body: JSON.stringify({
       poem,
+      title: sessionStorage.getItem("poem_title") || "",
 
       final_score: check.final_score,
       final_level: check.final_level,
@@ -2054,6 +2210,8 @@ window.location.href = "belepes.html";
   sessionStorage.removeItem("analysis_id");
 
   poemInput.value = "";
+  poemTitle.value = "";
+  sessionStorage.removeItem("poem_title");
 
   updateCheckStatus();
   updateDepthStatus();
@@ -2211,6 +2369,7 @@ async function runWorkerStep(stepName, storageKey, doneKey, poem, previous = {})
     },
    body: JSON.stringify({
   poem,
+  title: ["structure", "rhythm"].includes(stepName) ? "" : (sessionStorage.getItem("poem_title") || ""),
   step: stepName,
   previous,
   analysis_id: sessionStorage.getItem("analysis_id"),
@@ -2251,6 +2410,7 @@ secretContest.addEventListener("click", async () => {
   if (secretContestBusy) return;
 
   let poem = poemInput.value.trim();
+  const submittedTitle = poemTitle.value.trim();
 
   if (!poem) {
     alert("Illessz be egy verset.");
@@ -2283,6 +2443,7 @@ secretContest.addEventListener("click", async () => {
     sessionStorage.removeItem("analysis_contest");
 
     // új vers eltárolása
+    sessionStorage.setItem("poem_title", submittedTitle);
     sessionStorage.setItem("poem", poem);
     sessionStorage.setItem("poemText", poem);
 
@@ -2353,6 +2514,7 @@ const abPromise = Promise.resolve(null);
 });
 analyzeBtn.addEventListener("click", async () => {
   let poem = poemInput.value.trim();
+  const submittedTitle = poemTitle.value.trim();
 
  if (poem === "Èva1976") {
 
@@ -2550,6 +2712,7 @@ sessionStorage.setItem("analysis_id", analysisId);
 
 sessionStorage.setItem("analysis_running", "1");
 
+    sessionStorage.setItem("poem_title", submittedTitle);
     sessionStorage.setItem("poem", poem);
     sessionStorage.setItem("poemText", poem);
 
@@ -2669,7 +2832,9 @@ setInterpretationFakeTarget(20);
     },
     body: JSON.stringify({
       poem,
+      title: sessionStorage.getItem("poem_title") || "",
   previous: {
+  title: sessionStorage.getItem("poem_title") || "",
   kind,
   ...(interpretationForm ? { form: interpretationForm } : {})
 }
@@ -2700,6 +2865,7 @@ const innerPromise = startInnerMeasure(poem, kind);
 // Az A/B már párhuzamosan fut; nem blokkolja az Ellenőrt.
 
    const wolkerPromise = startWolkerAnalysis(poem);
+   const originV64Promise = measureOriginV64(poem);
 
 const impactPromise = interpretationPromise.then(() =>
   startImpactAnalysis(poem)
@@ -2828,6 +2994,7 @@ appendRunnerInfo("Végső szöveges összegzés elkészült.");
     appendRunnerInfo("Összegzés indul...");
  
 
+await originV64Promise;
 runnerFrame.src = summaryStep.page + "&t=" + Date.now();
 await waitForStep("step_summary_done");
 
